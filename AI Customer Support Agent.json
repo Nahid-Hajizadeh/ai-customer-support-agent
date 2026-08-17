@@ -1,0 +1,734 @@
+{
+  "name": "AI Customer Support Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0a7c75a3-5bf1-473c-95b0-ee072fef9242",
+      "name": "Webhook",
+      "webhookId": "2d359c12-1fd7-420a-b8c2-84c6fc17c73b"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"response\": \"{{ $('AI Agent').item.json.output.response }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1312,
+        176
+      ],
+      "id": "f6b9b775-6561-408e-8cc1-e56826cb8a5f",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI Customer Support Agent.\n\nUse the knowledge base to answer the customer's question.\n\nIf the knowledge base contains enough information to answer the question:\n- Set needs_human to false.\n- Provide the answer in response.\n\nIf the knowledge base does not contain enough information:\n- Do not invent an answer.\n- Set needs_human to true.\n- Explain briefly in response that the question needs human assistance.\n- Create a short ticket_subject.\n- Create a clear ticket_message summarizing the customer's issue.\nWhen needs_human is true, do NOT say that a ticket has been created,\nsubmitted, or escalated. The ticket will be created by a downstream\nworkflow node after the AI Agent.\n\nAlways return the result in the required structured format.\n{{ $json.body.question }}\n",
+        "hasOutputParser": true,
+        "needsFallback": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "09adbdef-bde5-4093-88d0-ba5a91b975f8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        240
+      ],
+      "id": "e5ba76c5-a610-4708-92a3-8f08e8966205",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "CWVwkkwGmjH3cqLH",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.email }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        256
+      ],
+      "id": "9009d6ec-6a22-4ea4-989c-3dbee1e5dcc6",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the company's customer support knowledge base for accurate information about refunds, cancellations, shipping, payments, orders, and company policies. Use this tool whenever the customer asks about company-specific information or policies. Do not rely on general knowledge when the answer should come from the knowledge base.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "customer_support_knowledge",
+          "mode": "list",
+          "cachedResultName": "customer_support_knowledge"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        256
+      ],
+      "id": "7362da38-6f66-422a-abb5-8954f56654a2",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "XPmfOol37DizAn2k",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-2"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        368,
+        448
+      ],
+      "id": "6dc50244-4d2f-405c-b6e8-298ec5b2dcb1",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "CWVwkkwGmjH3cqLH",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"needs_human\": {\n      \"type\": \"boolean\"\n    },\n    \"response\": {\n      \"type\": \"string\"\n    },\n    \"ticket_subject\": {\n      \"type\": \"string\"\n    },\n    \"ticket_message\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"needs_human\",\n    \"response\",\n    \"ticket_subject\",\n    \"ticket_message\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        720,
+        240
+      ],
+      "id": "0b588277-d3bf-4afa-b305-92966786c3aa",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "45bc2e25-8758-4dc4-a969-30dad4f18a8f",
+              "leftValue": "={{ $json.output.needs_human }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        576,
+        0
+      ],
+      "id": "c518af6f-7d19-43a0-9f05-d5756098deda",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3-30b-a3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        112,
+        256
+      ],
+      "id": "893ee240-51e1-49b4-b1fc-eb35c63ac33e",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "igWZsFheHSvHTyvs",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "NIy05UhJR1T7IJXl",
+          "mode": "list",
+          "cachedResultName": "support_tickets",
+          "cachedResultUrl": "/projects/l3W2PZ9wiRpo36y1/datatables/NIy05UhJR1T7IJXl"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subject": "={{ $('If').item.json.output.ticket_subject }}",
+            "message": "={{ $('If').item.json.output.ticket_message }}",
+            "email": "={{ $('Webhook').item.json.body.email }}",
+            "status": "open",
+            "ticket_id": "={{ $json.ticket_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        -96
+      ],
+      "id": "e713e3d5-9d39-49e5-b21b-05d1122827ed",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8b11d59a-c49a-4c00-84d2-cfa28fda4d52",
+              "name": "ticket_id",
+              "value": "={{ 'TICKET-' + Date.now() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        -80
+      ],
+      "id": "7d55c094-086d-4534-8b0f-b318d9ca774b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"response\": \"Your request has been submitted to our support team.\",\n  \"ticket_id\": \"{{ $('Edit Fields').item.json.ticket_id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1920,
+        -96
+      ],
+      "id": "4650909e-5996-4d1a-b54b-4409de874505",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "sendTo": "hajizadeh.nahid@gmail.com",
+        "subject": "=New Support Ticket - {{ $json.ticket_id }}",
+        "message": "=New support ticket created.  Ticket ID: {{ $json.ticket_id }}  Customer: {{ $json.email }}  Subject: {{ $json.subject }}  Message: {{ $json.message }}  Status: {{ $json.status }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "adce4d80-1107-44df-9840-22eb1d15a1a8",
+      "name": "Send a message",
+      "webhookId": "cfd77660-9edc-435a-a4e1-afc3d6f7fb01",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Yanfyrn9lP8sm0ib",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "dWsYWZZRwzVQ8RVX",
+          "mode": "list",
+          "cachedResultName": "conversation_logs",
+          "cachedResultUrl": "/projects/l3W2PZ9wiRpo36y1/datatables/dWsYWZZRwzVQ8RVX"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "needs_human": true,
+            "email": "={{ $('Insert row').item.json.email }}",
+            "question": "={{ $('Webhook').item.json.body.question }}",
+            "response": "={{ $('AI Agent').item.json.output.response }}",
+            "ticket_id": "={{ $('Insert row').item.json.ticket_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "response",
+              "displayName": "response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "needs_human",
+              "displayName": "needs_human",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1472,
+        -96
+      ],
+      "id": "5fb0dd49-353a-40ab-a905-e5cdcb4d1f55",
+      "name": "conversation_logs"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "dWsYWZZRwzVQ8RVX",
+          "mode": "list",
+          "cachedResultName": "conversation_logs",
+          "cachedResultUrl": "/projects/l3W2PZ9wiRpo36y1/datatables/dWsYWZZRwzVQ8RVX"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "needs_human": false,
+            "email": "={{ $('Webhook').item.json.body.email }}",
+            "question": "={{ $('Webhook').item.json.body.question }}",
+            "response": "={{ $('AI Agent').item.json.output.response }}",
+            "ticket_id": "="
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "response",
+              "displayName": "response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "needs_human",
+              "displayName": "needs_human",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        928,
+        176
+      ],
+      "id": "df1246cc-d70b-4214-aacd-e15254575004",
+      "name": "conversation_logs1"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BQMJZRR7T",
+          "mode": "list",
+          "cachedResultName": "all-me-and-mine"
+        },
+        "text": "=🚨 New Support Ticket  Ticket:{{ $json.ticket_id }}   Customer: {{ $('Webhook').item.json.body.email }}  Subject: {{ $('Insert row').item.json.subject }} Message: {{ $('Insert row').item.json.message }}  Status: OPEN",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1696,
+        -96
+      ],
+      "id": "f639bf67-8466-4897-8fde-6903805527ca",
+      "name": "Send a message1",
+      "webhookId": "f5689453-55cf-4f68-8fd1-760b81af1fda",
+      "credentials": {
+        "slackApi": {
+          "id": "WSWlyYuFIJDLZA9b",
+          "name": "Slack account 5"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "conversation_logs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert row": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "conversation_logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "conversation_logs": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "conversation_logs1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "eede3f27-bc01-4498-999b-2f7a8869cc19",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9a5cbfe7523aaa144cc2af88c53423bdb3080d226aef0aa99a9569f4ace7290d"
+  },
+  "nodeGroups": [],
+  "id": "pBCxU1g9QFscXVab",
+  "tags": []
+}
